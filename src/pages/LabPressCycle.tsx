@@ -24,7 +24,7 @@ export default function LabPressCycle() {
         </p>
         <div className="mt-4">
           <PressCycle
-            key={`${initialProgress}-${presentationMode}-${sensors}`}
+            key={`${initialProgress}-${presentationMode}`}
             seed={271828}
             initialProgress={initialProgress}
             presentationMode={presentationMode}

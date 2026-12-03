@@ -87,7 +87,7 @@ export default function PressCycle({
     onProgressRef.current = onProgress
   })
 
-  function publish(next: PressCycleSnapshot = ctrl.getSnapshot()) {
+  function publish(next: PressCycleSnapshot) {
     setSnap(next)
     const detail = toDetail(next)
     onProgressRef.current?.(detail)
@@ -96,7 +96,6 @@ export default function PressCycle({
 
   useEffect(() => {
     const current = ++generation.current
-    ctrl.bindSensor(sensors === 'enhancement' ? browserTiltSensor() : undefined)
     const unsubscribe = ctrl.subscribe((next) => publish(next))
     if (controllerRef) controllerRef.current = ctrl
     if (autoplay && mode === 'full') ctrl.replay()
@@ -104,7 +103,6 @@ export default function PressCycle({
       const timer = dwellTimer.current
       window.clearInterval(timer)
       unsubscribe()
-      ctrl.bindSensor(undefined)
       if (controllerRef) controllerRef.current = null
       // Strict Mode runs this cleanup and immediately re-subscribes. Dispose only if that did not happen.
       queueMicrotask(() => {
@@ -118,6 +116,12 @@ export default function PressCycle({
     ctrl.setPresentationMode(mode)
   }, [ctrl, mode])
 
+  useEffect(() => {
+    ctrl.setSensors(sensors)
+    ctrl.bindSensor(sensors === 'enhancement' ? browserTiltSensor() : undefined)
+    return () => ctrl.bindSensor(undefined)
+  }, [ctrl, sensors])
+
   function stopDwell() {
     window.clearInterval(dwellTimer.current)
     dwellTimer.current = 0
@@ -128,10 +132,8 @@ export default function PressCycle({
     event.currentTarget.setPointerCapture(event.pointerId)
     stopDwell()
     ctrl.press()
-    publish()
     dwellTimer.current = window.setInterval(() => {
       ctrl.dwell()
-      publish()
     }, DWELL_INTERVAL_MS)
   }
 
@@ -145,7 +147,6 @@ export default function PressCycle({
     else if (event.key === 'Enter') ctrl.press()
     else return
     event.preventDefault()
-    publish()
   }
 
   const style = {
@@ -214,11 +215,11 @@ export default function PressCycle({
               step={0.01}
               value={snap.t}
               aria-label="Plate progress"
-              onChange={(event) => { ctrl.setProgress(Number(event.target.value)); publish() }}
+              onChange={(event) => ctrl.setProgress(Number(event.target.value))}
             />
           </label>
-          <button type="button" className="lm-press__btn" aria-label="Replay press cycle" onClick={() => { ctrl.replay(); publish() }}>Replay</button>
-          <button type="button" className="lm-press__btn" aria-label="Pause press cycle" disabled={!snap.playing} onClick={() => { ctrl.pause(); publish() }}>Pause</button>
+          <button type="button" className="lm-press__btn" aria-label="Replay press cycle" onClick={() => ctrl.replay()}>Replay</button>
+          <button type="button" className="lm-press__btn" aria-label="Pause press cycle" disabled={!snap.playing} onClick={() => ctrl.pause()}>Pause</button>
         </div>
       ) : null}
     </section>

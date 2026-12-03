@@ -66,6 +66,7 @@ export type PressCycleController = {
   reset: () => void
   setTilt: (deg: number) => void
   getTilt: () => number
+  setSensors: (sensors: 'off' | 'enhancement') => void
   bindSensor: (source: SensorSource | undefined) => void
   subscribe: (fn: (snap: PressCycleSnapshot) => void) => () => void
 }
@@ -105,7 +106,7 @@ export function toDetail(snap: PressCycleSnapshot): PressCycleDetail {
 
 export function createPressCycleController(options: PressCycleOptions = {}): PressCycleController {
   const clock = options.clock ?? browserClock()
-  const sensors = options.sensors ?? 'off'
+  let sensors = options.sensors ?? 'off'
   let progress = quantize(options.progress ?? 0)
   let mode: PresentationMode = options.presentationMode ?? 'full'
   let seed = options.seed === undefined || !Number.isFinite(options.seed) ? DEFAULT_SEED : options.seed >>> 0
@@ -113,11 +114,12 @@ export function createPressCycleController(options: PressCycleOptions = {}): Pre
   let disposed = false
   let tilt = 0
   let frame: number | null = null
+  let playbackGeneration = 0
   let sensorUnsub: (() => void) | undefined
   const listeners = new Set<(snap: PressCycleSnapshot) => void>()
 
   function snapshot(): PressCycleSnapshot {
-    return { ...plateSample(progress, mode, seed), playing: playing && !disposed, tilt, seed }
+    return { ...plateSample(progress, mode, seed), playing: playing && !disposed, tilt: mode === 'reduced' ? 0 : tilt, seed }
   }
 
   function emit() {
@@ -135,6 +137,7 @@ export function createPressCycleController(options: PressCycleOptions = {}): Pre
 
   function pause() {
     if (disposed) return
+    playbackGeneration += 1
     const wasPlaying = playing
     playing = false
     cancelFrame()
@@ -150,12 +153,16 @@ export function createPressCycleController(options: PressCycleOptions = {}): Pre
 
   function playFrom(start: number) {
     if (disposed || mode === 'reduced') return
+    cancelFrame()
+    const generation = ++playbackGeneration
     playing = true
     const origin = clock.now()
     const span = 1 - start
     emit()
+    if (generation !== playbackGeneration || !playing || disposed) return
     const step = (now: number) => {
-      if (disposed || !playing) return
+      if (disposed || !playing || generation !== playbackGeneration) return
+      frame = null
       const u = clamp01((now - origin) / AUTHORED_CYCLE_MS)
       progress = quantize(start + span * u)
       if (u >= 1 || progress >= 1) {
@@ -166,6 +173,7 @@ export function createPressCycleController(options: PressCycleOptions = {}): Pre
         return
       }
       emit()
+      if (generation !== playbackGeneration || !playing || disposed) return
       frame = clock.requestFrame(step)
     }
     frame = clock.requestFrame(step)
@@ -202,6 +210,17 @@ export function createPressCycleController(options: PressCycleOptions = {}): Pre
     if (next === tilt) return
     tilt = next
     emit()
+  }
+
+  function setSensors(next: 'off' | 'enhancement') {
+    if (disposed || next === sensors) return
+    sensorUnsub?.()
+    sensorUnsub = undefined
+    sensors = next
+    if (next === 'off' && tilt !== 0) {
+      tilt = 0
+      emit()
+    }
   }
 
   function subscribe(fn: (snap: PressCycleSnapshot) => void) {
@@ -246,6 +265,7 @@ export function createPressCycleController(options: PressCycleOptions = {}): Pre
     reset: () => setProgress(0),
     setTilt,
     getTilt: () => tilt,
+    setSensors,
     bindSensor,
     subscribe,
   }

@@ -151,6 +151,39 @@ test('dispose drops the listener and ignores a late frame', () => {
   assert.equal(cycle.isPlaying(), false)
 })
 
+test('subscriber replay during playback invalidates the old frame loop', () => {
+  const clock = manualClock()
+  const cycle = createPressCycleController({ clock })
+  let replayed = false
+  cycle.subscribe((snap) => {
+    if (snap.playing && !replayed) {
+      replayed = true
+      cycle.replay()
+    }
+  })
+  cycle.replay()
+  assert.equal(clock.pendingCount(), 1)
+  clock.fireNext()
+  assert.equal(clock.pendingCount(), 1)
+  drive(clock, () => cycle.isPlaying())
+  assert.equal(clock.pendingCount(), 0)
+  assert.equal(cycle.getProgress(), 1)
+
+  const secondClock = manualClock()
+  const second = createPressCycleController({ clock: secondClock })
+  let replayedOnFrame = false
+  second.subscribe((snap) => {
+    if (snap.t > 0 && !replayedOnFrame) {
+      replayedOnFrame = true
+      second.replay()
+    }
+  })
+  second.replay()
+  secondClock.fireNext()
+  assert.equal(secondClock.pendingCount(), 1)
+  assert.equal(second.getProgress(), 0)
+})
+
 test('tilt is enhancement-only and dispose detaches the sensor once', () => {
   let listens = 0
   let unsubs = 0
@@ -172,9 +205,23 @@ test('tilt is enhancement-only and dispose detaches the sensor once', () => {
   assert.equal(on.getTilt(), 12)
   on.setTilt(-40)
   assert.equal(on.getTilt(), -12)
-  on.dispose()
-  on.dispose()
+  on.setPresentationMode('reduced')
+  assert.equal(on.getSnapshot().tilt, 0)
+  on.setTilt(7)
+  assert.equal(on.getSnapshot().tilt, 0)
+  on.setPresentationMode('full')
+  assert.equal(on.getSnapshot().tilt, 7)
+  on.setProgress(0.6)
+  on.setSensors('off')
+  assert.equal(on.getProgress(), 0.6)
+  assert.equal(on.getSnapshot().tilt, 0)
   assert.equal(unsubs, 1)
+  on.setSensors('enhancement')
+  on.bindSensor(sensor)
+  assert.equal(listens, 2)
+  on.dispose()
+  on.dispose()
+  assert.equal(unsubs, 2)
   on.setTilt(3)
-  assert.equal(on.getTilt(), -12)
+  assert.equal(on.getTilt(), 0)
 })
