@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fireEvent, userEvent, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import PressCycle from '../lab/press-cycle/PressCycle'
 import { formatProgress, snapshotProgress } from '../lab/press-cycle/model.ts'
 
@@ -23,13 +23,11 @@ function plateIn(canvasElement: HTMLElement) {
   return within(canvasElement).getByRole('group', { name: /print press cycle/i })
 }
 
-/** Slider seek. Set the native value so React's input tracker sees the change. */
+/** Seek through the slider's real keyboard interaction. */
 async function seek(canvasElement: HTMLElement, value: string) {
   const slider = within(canvasElement).getByRole('slider', { name: 'Plate progress' })
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-  setValue?.call(slider, value)
-  await fireEvent.input(slider, { bubbles: true })
-  await fireEvent.change(slider, { bubbles: true })
+  slider.focus()
+  await userEvent.keyboard('{Home}' + '{ArrowRight}'.repeat(Math.round(Number(value) * 100)))
 }
 
 export const Nominal: Story = {
