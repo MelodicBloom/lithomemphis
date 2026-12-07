@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import PressCycle from '../lab/press-cycle/PressCycle'
-import { formatProgress, snapshotProgress } from '../lab/press-cycle/model.ts'
+import { KEY_STEP, formatProgress, snapshotProgress } from '../lab/press-cycle/model.ts'
 
 const meta = {
   title: 'Lab/Press cycle',
@@ -23,11 +23,24 @@ function plateIn(canvasElement: HTMLElement) {
   return within(canvasElement).getByRole('group', { name: /print press cycle/i })
 }
 
-/** Seek through the slider's real keyboard interaction. */
+/** Step the plate itself. user-event sends Home through setSelectionRange, which a range input rejects. */
 async function seek(canvasElement: HTMLElement, value: string) {
-  const slider = within(canvasElement).getByRole('slider', { name: 'Plate progress' })
-  slider.focus()
-  await userEvent.keyboard('{Home}' + '{ArrowRight}'.repeat(Math.round(Number(value) * 100)))
+  const plate = plateIn(canvasElement)
+  plate.focus()
+  const target = Number(value)
+  if (target === 0) {
+    await userEvent.keyboard('{Home}')
+    return
+  }
+  if (target === 1) {
+    await userEvent.keyboard('{End}')
+    return
+  }
+  const start = Number(plate.getAttribute('data-t'))
+  const steps = Math.round((target - start) / KEY_STEP)
+  if (steps === 0) return
+  const key = steps > 0 ? '{ArrowRight}' : '{ArrowLeft}'
+  await userEvent.keyboard(key.repeat(Math.abs(steps)))
 }
 
 export const Nominal: Story = {
@@ -55,8 +68,8 @@ export const Lensing: Story = {
     document.body.dataset.pressPlay = 'running'
     const plate = plateIn(canvasElement)
     await expect(plate).toHaveAttribute('data-phenomenon', 'lensing')
-    await seek(canvasElement, '0.2')
-    await expect(plate).toHaveAttribute('data-t', '0.2000')
+    await seek(canvasElement, '0.23')
+    await expect(plate).toHaveAttribute('data-t', '0.2300')
     await expect(plate).toHaveAttribute('data-phenomenon', 'lensing')
     document.body.dataset.pressPlay = 'done'
   },
@@ -69,8 +82,8 @@ export const Impressed: Story = {
     document.body.dataset.pressPlay = 'running'
     const plate = plateIn(canvasElement)
     await expect(plate).toHaveAttribute('data-phenomenon', 'impressed')
-    await seek(canvasElement, '0.4')
-    await expect(plate).toHaveAttribute('data-t', '0.4000')
+    await seek(canvasElement, '0.41')
+    await expect(plate).toHaveAttribute('data-t', '0.4100')
     await expect(plate).toHaveAttribute('data-phenomenon', 'impressed')
     document.body.dataset.pressPlay = 'done'
   },
@@ -83,8 +96,8 @@ export const Bleeding: Story = {
     const plate = plateIn(canvasElement)
     await expect(plate).toHaveAttribute('data-phenomenon', 'bleeding')
     await expect(plate).toHaveAttribute('data-render-t', formatProgress(snapshotProgress('bleeding')))
-    await seek(canvasElement, '0.55')
-    await expect(plate).toHaveAttribute('data-t', '0.5500')
+    await seek(canvasElement, '0.61')
+    await expect(plate).toHaveAttribute('data-t', '0.6100')
     await expect(plate).toHaveAttribute('data-phenomenon', 'bleeding')
     document.body.dataset.pressPlay = 'done'
   },
@@ -97,8 +110,8 @@ export const Relief: Story = {
     document.body.dataset.pressPlay = 'running'
     const plate = plateIn(canvasElement)
     await expect(plate).toHaveAttribute('data-phenomenon', 'drifting')
-    await seek(canvasElement, '0.8')
-    await expect(plate).toHaveAttribute('data-t', '0.8000')
+    await seek(canvasElement, '0.85')
+    await expect(plate).toHaveAttribute('data-t', '0.8500')
     await expect(plate).toHaveAttribute('data-phenomenon', 'drifting')
     document.body.dataset.pressPlay = 'done'
   },
